@@ -38,6 +38,9 @@ import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
 import jakarta.validation.Valid;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import io.opentelemetry.api.metrics.Meter;
+import io.opentelemetry.api.metrics.LongCounter;
+import io.opentelemetry.api.metrics.MeterProvider;
 
 /**
  * @author Juergen Hoeller
@@ -57,10 +60,14 @@ class PetController {
 
 	private final Tracer tracer;
 
+	private final Meter meter;
+
 	public PetController(OwnerRepository owners, PetTypeRepository types, OpenTelemetry openTelemetry) {
 		this.owners = owners;
 		this.types = types;
 		this.tracer = openTelemetry.getTracer("org.springframework.samples.petclinic.owner.PetController");
+		this.meter = openTelemetry.getMeterProvider().get("org.springframework.samples.petclinic.owner.PetController");
+
 	}
 
 	@ModelAttribute("types")
@@ -122,6 +129,10 @@ class PetController {
 			RedirectAttributes redirectAttributes) {
 
 		Span span = tracer.spanBuilder("createPet").startSpan();
+		LongCounter PetCreated = meter.counterBuilder("Pet_created_total")
+			.setDescription("Number of Pet records created")
+			.setUnit("1")
+			.build();
 		try (Scope scope = span.makeCurrent()) {
 			// Add owner context to span
 			span.setAttribute("owner.id", owner.getId());
@@ -165,6 +176,7 @@ class PetController {
 			span.setAttribute("pet.status", "created");
 
 			redirectAttributes.addFlashAttribute("message", "New Pet has been Added");
+			PetCreated.add(1);
 			return "redirect:/owners/{ownerId}";
 		}
 		finally {

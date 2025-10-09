@@ -41,6 +41,9 @@ import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.api.metrics.Meter;
+import io.opentelemetry.api.metrics.LongCounter;
+import io.opentelemetry.api.metrics.MeterProvider;
 
 /**
  * @author Juergen Hoeller
@@ -58,9 +61,15 @@ class OwnerController {
 
 	private final Tracer tracer;
 
+	private final Meter meter;
+
 	public OwnerController(OwnerRepository owners, OpenTelemetry openTelemetry) {
 		this.owners = owners;
 		this.tracer = openTelemetry.getTracer("org.springframework.samples.petclinic.owner.OwnerController");
+		// Get MeterProvider and Meter
+		this.meter = openTelemetry.getMeterProvider()
+			.get("org.springframework.samples.petclinic.owner.OwnerController");
+
 	}
 
 	@InitBinder
@@ -84,6 +93,10 @@ class OwnerController {
 	@PostMapping("/owners/new")
 	public String processCreationForm(@Valid Owner owner, BindingResult result, RedirectAttributes redirectAttributes) {
 		Span span = tracer.spanBuilder("createOwner").startSpan();
+		LongCounter ownersCreated = meter.counterBuilder("owners_created_total")
+			.setDescription("Number of owner records created")
+			.setUnit("1")
+			.build();
 		try (Scope scope = span.makeCurrent()) {
 			// Add owner details as span attributes
 			span.setAttribute("owner.firstName", owner.getFirstName());
@@ -102,6 +115,7 @@ class OwnerController {
 			span.setAttribute("owner.id", owner.getId());
 			span.setAttribute("owner.status", "created");
 			redirectAttributes.addFlashAttribute("message", "New Owner Created");
+			ownersCreated.add(1);
 			return "redirect:/owners/" + owner.getId();
 		}
 		finally {

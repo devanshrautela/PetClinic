@@ -43,7 +43,7 @@ class VisitController {
 
 	private final OwnerRepository owners;
 
-	public VisitController(OwnerRepository owners) {
+	public VisitController(OwnerRepository owners, io.opentelemetry.api.OpenTelemetry openTelemetry) {
 		this.owners = owners;
 	}
 
@@ -93,7 +93,9 @@ class VisitController {
 
 		owner.addVisit(petId, visit);
 		this.owners.save(owner);
+
 		redirectAttributes.addFlashAttribute("message", "Your visit has been booked");
+
 		return "redirect:/owners/{ownerId}";
 	}
 

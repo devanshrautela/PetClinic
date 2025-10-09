@@ -185,6 +185,7 @@
       <artifactId>opentelemetry-semconv</artifactId>
       <version>1.25.0-alpha</version>
     </dependency>
+    
   </dependencies>
 
   <!--Opentelemetry Dependency Management-->
